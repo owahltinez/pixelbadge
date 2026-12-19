@@ -13,6 +13,8 @@ const LIP = 2; // lip overlap onto the card
 const LIP_H = 1.6; // chamfer rise under the lip (51 degree overhang)
 const LAND = 0.4; // flat lip top above the chamfer
 const SPRING: [number, number] = [6, 15]; // tongue cut into the back plate under each side lip
+const HOOK = [4, 8]; // lip overlap over the card's top corners and up through the mouth, and its reach down the card
+const STOP = [0.6, 1]; // ridge above the card's top edge (height, ramp run); the card bows over it going in
 const PRESS = 1.0; // tongue bump height for PLA
 const SLOT = [15, 4]; // fits badge-clip straps, lanyard clasps and split rings
 /** Art depth on the back face: three layers hide a dark body behind white. */
@@ -24,7 +26,7 @@ const PR = 3.18 + CLR;
 const Z1 = BT + GAP;
 /** Sleeve thickness. */
 export const T = Z1 + LIP_H + LAND;
-const TOP = PK[1] + 12;
+const TOP = PK[1] + 8;
 /** Outline bounds in the print frame: the pocket starts at the origin. */
 export const BOUNDS = { min: [-WALL, -WALL], max: [PK[0] + WALL, TOP] };
 
@@ -54,10 +56,25 @@ export function build(m: ManifoldToplevel, badge: Badge): Built {
     0,
     T,
   );
-  const lipped = rr(LIP, LIP, PK[0] - LIP, TOP + 10, PR - LIP);
-  const pocket = M.hull([
+  const hookY = PK[1] - HOOK[1];
+  // The front opening inset i from the pocket, and i + HOOK[0] - LIP from the card's top corners up.
+  const window = (i: number) => {
+    const j = i + HOOK[0] - LIP;
+    return [
+      rr(i, i, PK[0] - i, TOP + 10, PR - i).intersect(
+        CS.square([PK[0], hookY]),
+      ),
+      CS.square([PK[0] - 2 * j, TOP + 10 - hookY]).translate([j, hookY]),
+    ];
+  };
+  const [inner, outer] = [window(0), window(LIP)];
+  const lipped = CS.union(outer);
+  const pocket = M.union([
     at(rr(0, 0, PK[0], TOP + 10, PR), BT, GAP),
-    at(lipped, Z1 + LIP_H, 0.01),
+    // Each convex part of the window chamfered on its own.
+    ...inner.map((w, k) =>
+      M.hull([at(w, BT, GAP), at(outer[k], Z1 + LIP_H, 0.01)]),
+    ),
   ]);
   const tongue = at(
     CS.square([SPRING[0] + 2.4, SPRING[1] + 1.2])
@@ -69,7 +86,7 @@ export function build(m: ManifoldToplevel, badge: Badge): Built {
   const slit = CS.hull([
     CS.circle(SLOT[1] / 2, SEGMENTS).translate([(SLOT[1] - SLOT[0]) / 2, 0]),
     CS.circle(SLOT[1] / 2, SEGMENTS).translate([(SLOT[0] - SLOT[1]) / 2, 0]),
-  ]).translate([PK[0] / 2, TOP - 6]);
+  ]).translate([PK[0] / 2, TOP - 5]);
   const cuts = M.union([
     pocket,
     at(lipped, Z1 + LIP_H, T),
@@ -81,7 +98,18 @@ export function build(m: ManifoldToplevel, badge: Badge): Built {
     .rotate([0, 90, 0])
     .translate([1.2, 35 + SPRING[1] - 4, BT + PRESS - r])
     .intersect(M.cube([PK[0], TOP, PRESS]).translate([0, 0, BT]));
-  const sleeve = outline.subtract(cuts).add(sides(bump));
+  // Square to the card, so pulling it up never lifts it over; ramped the other way.
+  const stop = CS.ofPolygons([
+    [
+      [0, 0],
+      [STOP[1], 0],
+      [0, STOP[0]],
+    ],
+  ])
+    .extrude(PK[0] - 2 * HOOK[0] - 2)
+    .rotate([90, 0, 90])
+    .translate([HOOK[0] + 1, PK[1], BT]);
+  const sleeve = outline.subtract(cuts).add(sides(bump)).add(stop);
 
   const layers = pixels(m, badge).map(({ letter, area }) => ({
     letter,

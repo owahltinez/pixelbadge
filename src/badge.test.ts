@@ -11,11 +11,11 @@ test("matches the OpenSCAD sleeve, with the dino inlaid in its back face", () =>
   const { body, inks } = build(m, dino);
   expect(inks.map((i) => i.letter)).toEqual(["W"]);
   const ink = inks[0].solid;
-  // badge-holder.scad with press=1.0: 9435.68 mm³ in all, 813.95 of dino.
-  expect(body.volume() + ink.volume()).toBeCloseTo(9435.68, -1);
-  expect(ink.volume()).toBeCloseTo(813.95, 0);
+  // badge-holder.scad with press=1.0: 9214.32 mm³ in all, 815.92 of dino.
+  expect(body.volume() + ink.volume()).toBeCloseTo(9214.32, -1);
+  expect(ink.volume()).toBeCloseTo(815.92, 0);
   const box = ink.boundingBox();
-  expect(box.min).toEqual([expect.closeTo(0, 2), expect.closeTo(18.545, 2), 0]);
+  expect(box.min).toEqual([expect.closeTo(0, 2), expect.closeTo(16.545, 2), 0]);
   expect(box.max[2]).toBeCloseTo(INLAY, 6);
   const { min, max } = body.boundingBox();
   for (const [got, want] of [
@@ -35,5 +35,5 @@ test("art is mirrored, so it reads as drawn from the back", () => {
 test("art in the body's color adds no part", () => {
   const { body, inks } = build(m, { ...dino, body: "W" });
   expect(inks).toEqual([]);
-  expect(body.volume()).toBeCloseTo(9435.68, -1);
+  expect(body.volume()).toBeCloseTo(9214.32, -1);
 });
