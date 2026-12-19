@@ -13,7 +13,7 @@ const LIP = 2; // lip overlap onto the card
 const LIP_H = 1.6; // chamfer rise under the lip (51 degree overhang)
 const LAND = 0.4; // flat lip top above the chamfer
 const SPRING: [number, number] = [6, 15]; // tongue cut into the back plate under each side lip
-const HOOK = [4, 8]; // lip overlap over the card's top corners and up through the mouth, and its reach down the card
+const HOOK = [4, 8]; // lip overlap over the card's top corners, and its reach down the card
 const STOP = [0.6, 1]; // ridge above the card's top edge (height, ramp run); the card bows over it going in
 const PRESS = 1.0; // tongue bump height for PLA
 const SLOT = [15, 4]; // fits badge-clip straps, lanyard clasps and split rings
@@ -57,15 +57,16 @@ export function build(m: ManifoldToplevel, badge: Badge): Built {
     T,
   );
   const hookY = PK[1] - HOOK[1];
-  // The front opening inset i from the pocket, and i + HOOK[0] - LIP from the card's top corners up.
+  // The front opening inset i from the pocket, and i + HOOK[0] - LIP beside the card's top corners.
   const window = (i: number) => {
     const j = i + HOOK[0] - LIP;
     return [
       rr(i, i, PK[0] - i, TOP + 10, PR - i).intersect(
         CS.square([PK[0], hookY]),
       ),
-      // Overlaps the lower part, so no sliver is left where they meet.
-      CS.square([PK[0] - 2 * j, TOP + 10 - hookY]).translate([j, hookY - 0.01]),
+      // Overlaps its neighbours, so no sliver is left where they meet.
+      CS.square([PK[0] - 2 * j, HOOK[1] + 0.02]).translate([j, hookY - 0.01]),
+      CS.square([PK[0] - 2 * i, TOP + 10 - PK[1]]).translate([i, PK[1]]),
     ];
   };
   const [inner, outer] = [window(0), window(LIP)];
