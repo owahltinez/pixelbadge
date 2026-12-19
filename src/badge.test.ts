@@ -27,7 +27,7 @@ test("matches the OpenSCAD sleeve, with the dino inlaid in its back face", () =>
 });
 
 test("art is mirrored, so it reads as drawn from the back", () => {
-  const { inks } = build(m, { name: "", body: "W", art: ["K.", ".."] });
+  const { inks } = build(m, { body: "W", art: ["K.", ".."] });
   // The top-left pixel lands at high x in the print frame.
   expect(inks[0].solid.boundingBox().min[0]).toBeGreaterThan(20);
 });

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   artPixels,
+  backgroundColor,
   naturalWidth,
   nearest,
   type Pixels,
@@ -73,17 +74,19 @@ test("big images shrink to fit the largest sprite", () => {
   ).toBe(1);
 });
 
-test("suggestions: the commonest colors, the body first", () => {
-  // Clear background: the body stays, plus the three commonest art colors.
-  expect(suggest(["KKKKRRRBBY.", "KKKRRRBBBA."], "W")).toEqual({
-    colors: ["W", "K", "R", "B"],
-    body: "W",
-  });
-  // Opaque: the border's commonest color becomes the body.
-  expect(suggest(["BBBB", "BRWB", "BBBB"], "W")).toEqual({
-    colors: ["B", "R", "W"],
-    body: "B",
-  });
+test("suggestions: the body, then the three commonest art colors", () => {
+  expect(suggest(["KKKKRRRBBY.", "KKKRRRBBBA."], "W")).toEqual([
+    "W",
+    "K",
+    "R",
+    "B",
+  ]);
+  expect(suggest(["BRWB"], "B")).toEqual(["B", "R", "W"]);
+});
+
+test("a solid background has a color; a clear one doesn't", () => {
+  expect(backgroundColor(image(["brw"]))).toBe("B");
+  expect(backgroundColor(image([".rw"]))).toBeUndefined();
 });
 
 test("art turned into an image pixelates back to itself", () => {

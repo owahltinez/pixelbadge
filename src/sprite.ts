@@ -1,8 +1,7 @@
 import { type Letter, LETTERS } from "./palette";
 
-/** A badge: its name, body color and pixel art, rows of letters with "." for the body. */
+/** A badge: its body color and pixel art, rows of letters with "." for the body. */
 export interface Badge {
-  name: string;
   body: Letter;
   art: string[];
 }

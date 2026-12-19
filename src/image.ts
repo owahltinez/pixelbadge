@@ -158,24 +158,16 @@ const tally = (values: Iterable<string>) => {
   return counts;
 };
 
-/** Filaments for art pixelated in every color: its commonest ones, the body first. */
-export function suggest(
-  art: string[],
-  body: Letter,
-): { colors: Letter[]; body: Letter } {
-  const all = art.join("");
-  if (!all.includes(".")) {
-    // Opaque: the commonest color on the border is the background.
-    const border = [
-      art[0],
-      art.at(-1) ?? "",
-      ...art.map((r) => r[0] + r.at(-1)),
-    ];
-    body = mostCommon(tally(border.join(""))) as Letter;
-  }
-  const counts = tally(all.replaceAll(".", "").replaceAll(body, ""));
+/** The background's filament color, if the image has a solid one rather than a clear one. */
+export function backgroundColor({ data: d }: Pixels): Letter | undefined {
+  return d[3] < 128 ? undefined : nearest([d[0], d[1], d[2]]);
+}
+
+/** Filaments for art pixelated in every color: the body, then the art's commonest others. */
+export function suggest(art: string[], body: Letter): Letter[] {
+  const counts = tally(art.join("").replaceAll(".", "").replaceAll(body, ""));
   const top = [...counts].sort((a, b) => b[1] - a[1]).map(([l]) => l as Letter);
-  return { colors: [body, ...top.slice(0, MAX_COLORS - 1)], body };
+  return [body, ...top.slice(0, MAX_COLORS - 1)];
 }
 
 /** Art as an image, so presets and links rescale like uploads. */

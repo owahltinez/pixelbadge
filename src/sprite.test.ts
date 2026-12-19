@@ -10,7 +10,6 @@ import {
 } from "./sprite";
 
 const badge = (art: string[], body: Badge["body"] = "W"): Badge => ({
-  name: "",
   body,
   art,
 });

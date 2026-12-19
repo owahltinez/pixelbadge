@@ -24,12 +24,6 @@
   >
     <main class="flex-1 min-h-0 min-w-0 relative">
       <div id="viewport" class="absolute inset-0"></div>
-      <h1
-        class="absolute top-3 left-4 md:top-6 md:left-8 m-0 text-3xl md:text-6xl font-bold text-gray-800"
-        :text="badge.name"
-      >
-        Pixel Badge
-      </h1>
       <ul
         :show="problems.length"
         class="absolute bottom-3 left-4 md:bottom-6 md:left-8 m-0 p-3 md:p-4 list-none rounded-lg bg-red-900/80 md:text-xl"
@@ -45,14 +39,6 @@
       :show="editing"
       class="h-[60dvh] md:h-auto md:w-[28rem] shrink-0 flex flex-col gap-3 md:gap-4 p-3 md:p-5 bg-gray-800 overflow-y-auto"
     >
-      <label class="flex flex-col gap-1 text-sm text-gray-300">
-        Name
-        <input
-          class="bg-gray-900 text-white text-2xl rounded-lg px-3 py-2 border border-gray-600"
-          :prop:value="badge.name"
-          :on:input="rename($event.target.value)"
-        >
-      </label>
       <div class="flex gap-2">
         <select
           aria-label="Example badges"
@@ -184,11 +170,7 @@
       class="p-0 w-96 rounded-xl bg-gray-800 text-white"
     >
       <div class="flex flex-col items-center gap-4 p-5">
-        <h2
-          id="share-title"
-          class="m-0 text-2xl font-bold text-center"
-          :text="'Share ' + (badge.name || 'your badge')"
-        >
+        <h2 id="share-title" class="m-0 text-2xl font-bold text-center">
           Share
         </h2>
         <div

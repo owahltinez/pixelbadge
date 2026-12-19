@@ -7,6 +7,7 @@ import { renderSVG } from "uqr";
 import { BOUNDS, build, T } from "../src/badge";
 import {
   artPixels,
+  backgroundColor,
   naturalWidth,
   type Pixels,
   pixelate,
@@ -46,7 +47,6 @@ interface State {
   share: () => Promise<void>;
   copy: () => Promise<void>;
   send: () => Promise<void>;
-  rename: (name: string) => void;
   recolor: (body: Letter) => void;
   toggle: (color: Letter) => void;
   scale: (dc: number) => void;
@@ -202,7 +202,6 @@ const renderer = new Renderer<State>({
   share: async () => {},
   copy: async () => {},
   send: async () => {},
-  rename: () => {},
   recolor: () => {},
   toggle: () => {},
   scale: () => {},
@@ -255,15 +254,16 @@ await initMancha({
       $.badge = badge;
       const colors = [badge.body, ...inks(badge)];
       $.used = `${$.chosen.length} of ${MAX_COLORS}`;
-      $.hint = `kobra slice ${slug(badge)}.3mf ${colors.map((l) => `--slot-for ${PALETTE[l].name}=SLOT`).join(" ")}`;
+      $.hint = `kobra slice ${slug()}.3mf ${colors.map((l) => `--slot-for ${PALETTE[l].name}=SLOT`).join(" ")}`;
       const tv = params.has("tv") ? "&tv=1" : "";
       history.replaceState(null, "", `?${toQuery(badge)}${tv}`);
       drawArt(canvas, badge);
       if (rebuild) render(badge);
     };
-    const slug = (badge: Badge) =>
-      badge.name.toLowerCase().replace(/\W+/g, "-").replace(/^-|-$/g, "") ||
-      "badge";
+    // Names the download: the uploaded file's or the example's name.
+    let title = "Badge";
+    const slug = () =>
+      title.toLowerCase().replace(/\W+/g, "-").replace(/^-|-$/g, "") || "badge";
 
     // The image the art was scaled from: an upload, or the art itself.
     let source: Pixels = artPixels(PRESETS[0].art);
@@ -279,9 +279,11 @@ await initMancha({
       update({ ...base, art: art.map((r) => r.replaceAll(base.body, ".")) });
     };
     /** Shows a badge's own art, ready to rescale. */
-    const load = (badge: Badge) => {
-      source = artPixels(badge.art);
-      choose([badge.body, ...inks(badge)]);
+    const load = (body: Letter, art: string[], name = "Badge") => {
+      title = name;
+      source = artPixels(art);
+      const badge = { body, art };
+      choose([body, ...inks(badge)]);
       update(badge);
     };
     /** Scales an image file into art. */
@@ -300,11 +302,11 @@ await initMancha({
       ctx.drawImage(bitmap, 0, 0);
       source = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
       bitmap.close();
-      const name = file.name.replace(/\.[^.]*$/, "");
+      title = file.name.replace(/\.[^.]*$/, "");
       const cols = naturalWidth(source);
-      const { colors, body } = suggest(pixelate(source, cols), $.badge.body);
-      choose(colors);
-      fit(cols, { ...$.badge, name, body });
+      const body = backgroundColor(source) ?? $.badge.body;
+      choose(suggest(pixelate(source, cols), body));
+      fit(cols, { ...$.badge, body });
     };
     document.addEventListener("dragover", (e) => e.preventDefault());
     document.addEventListener("drop", (e) => {
@@ -326,7 +328,7 @@ await initMancha({
       const preset = PRESETS.find((p) => p.name === select.value);
       // Back to the placeholder, so picking the same example again reloads it.
       select.value = "";
-      if (preset) load(preset);
+      if (preset) load(preset.body, preset.art, preset.name);
     };
     $.upload = async (input: HTMLInputElement) => {
       const file = input.files?.[0];
@@ -365,7 +367,7 @@ await initMancha({
     $.send = async () => {
       try {
         await navigator.share({
-          title: $.badge.name || "My badge",
+          title: "My pixel badge",
           url: $.link,
         });
       } catch (err) {
@@ -375,7 +377,6 @@ await initMancha({
         }
       }
     };
-    $.rename = (name: string) => update({ ...$.badge, name }, false);
     const cols = () => $.badge.art[0].length;
     $.recolor = (body: Letter) => fit(cols(), { ...$.badge, body });
     /** Adds or drops a filament; the badge color stays, and four is the most. */
@@ -396,7 +397,7 @@ await initMancha({
     $.download = () => {
       let bytes: Uint8Array;
       try {
-        bytes = to3mf(parts($.badge), $.badge.name || "Badge");
+        bytes = to3mf(parts($.badge), title);
       } catch (err) {
         $.problems = [(err as Error).message];
         return;
@@ -407,7 +408,7 @@ await initMancha({
       a.href = URL.createObjectURL(
         new Blob([bytes as BlobPart], { type: "model/3mf" }),
       );
-      a.download = `${slug($.badge)}.3mf`;
+      a.download = `${slug()}.3mf`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href));
     };
@@ -416,6 +417,8 @@ await initMancha({
       if (e.key === "e" && !typing && !dialog.open) $.editing = !$.editing;
     });
 
-    load(fromQuery(params) ?? PRESETS[0]);
+    const linked = fromQuery(params);
+    if (linked) load(linked.body, linked.art);
+    else load(PRESETS[0].body, PRESETS[0].art, PRESETS[0].name);
   },
 });

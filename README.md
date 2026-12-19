@@ -18,8 +18,8 @@ three.js and manifold-3d app, with the robot kit swapped for one badge.
     chosen filaments
 *   `src/palette.ts`: filament colors, one letter each
 *   `src/sprite.ts`: badges, their validity, and run-length art for links
-*   `src/presets.ts`: the examples: Chrome's offline T. rex (from Chromium's
-    BSD-licensed sprite sheet) and originals
+*   `src/presets.ts`: 22 examples: Chrome's offline T. rex (from Chromium's
+    BSD-licensed sprite sheet), game sprites as fan art, and originals
 *   `src/link.ts`: badges as shareable URL parameters
 *   `src/threemf.ts`: the 3MF download
 *   `src/mesh.ts`: manifold-3d loading and mesh copies
@@ -34,15 +34,20 @@ A sprite with a transparent background, or one solid background color, works
 best. The background is cropped, and an upscaled sprite is found at its own
 resolution from the runs of same-colored pixels, so an 8x Mario comes back as
 12 x 16. Bigger images shrink to 48 pixels on their long side; "Pixels across"
-rescales from the original. Upload suggests the commonest colors; pick any
-one to four, and which of them is the badge.
+rescales from the original. A solid background's color becomes the badge's,
+and upload suggests the art's commonest colors; pick any one to four, and
+which of them is the badge.
+
+Text works like any other art and reads correctly on the printed back. Pixel
+fonts come back exactly; smooth fonts snap to the grid, so keep letters at
+least five pixels tall at the chosen width.
 
 ## Links
 
 The address bar always holds the badge, so any link shares it:
-`?name=Heart&body=white&art=2.3R3.3R2.-...`. The art is run-length encoded,
+`?body=white&art=2.3R3.3R2.-...`. The art is run-length encoded,
 rows joined by `-`, one letter per color from `src/palette.ts` and `.` for the
-badge color. Links carry any art, so third-party sprites stay out of this repo.
+badge color.
 
 ## Printing
 
