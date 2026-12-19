@@ -64,7 +64,8 @@ export function build(m: ManifoldToplevel, badge: Badge): Built {
       rr(i, i, PK[0] - i, TOP + 10, PR - i).intersect(
         CS.square([PK[0], hookY]),
       ),
-      CS.square([PK[0] - 2 * j, TOP + 10 - hookY]).translate([j, hookY]),
+      // Overlaps the lower part, so no sliver is left where they meet.
+      CS.square([PK[0] - 2 * j, TOP + 10 - hookY]).translate([j, hookY - 0.01]),
     ];
   };
   const [inner, outer] = [window(0), window(LIP)];
