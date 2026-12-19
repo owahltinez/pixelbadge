@@ -34,7 +34,6 @@ interface State {
   used: string;
   picked: Record<string, boolean>;
   chosen: { letter: Letter; name: string; hex: string }[];
-  hint: string;
   presets: string[];
   link: string;
   qr: string;
@@ -189,7 +188,6 @@ const renderer = new Renderer<State>({
   used: "",
   picked: {},
   chosen: [],
-  hint: "",
   presets: PRESETS.map((p) => p.name),
   link: "",
   qr: "",
@@ -252,9 +250,7 @@ await initMancha({
     /** Shows a badge and puts it in the address bar, ready to share. */
     const update = (badge: Badge, rebuild = true) => {
       $.badge = badge;
-      const colors = [badge.body, ...inks(badge)];
       $.used = `${$.chosen.length} of ${MAX_COLORS}`;
-      $.hint = `kobra slice ${slug()}.3mf ${colors.map((l) => `--slot-for ${PALETTE[l].name}=SLOT`).join(" ")}`;
       const tv = params.has("tv") ? "&tv=1" : "";
       history.replaceState(null, "", `?${toQuery(badge)}${tv}`);
       drawArt(canvas, badge);

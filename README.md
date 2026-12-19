@@ -52,19 +52,14 @@ badge color.
 ## Printing
 
 Download gives `<name>.3mf`: one object whose components each carry a color,
-in print pose, back face down. [kobra](https://github.com/owahltinez/kobra)
-slices it as one multi-color object that swaps filament only in the inlay's
-three layers; the app shows the command:
-
-```sh
-kobra slice dino.3mf --slot-for blue=4 --slot-for white=1
-```
+in print pose, back face down. Give each color its own filament; filament
+only changes within the inlay's three layers.
 
 ## Commands
 
 ```sh
 bun install
-bun run test    # the kobra check runs only where OrcaSlicer and kobra are set up
+bun run test    # the slicing check runs only where OrcaSlicer and kobra are installed
 bun start       # http://localhost:4180
 ```
 

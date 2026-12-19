@@ -24,7 +24,7 @@ const xml = (s: string) =>
 // Nine significant digits round-trip a float32 exactly.
 const num = (v: number) => String(Number(v.toPrecision(9)));
 
-/** Packs parts into a core-spec 3MF: one object whose components carry their colors, for kobra. */
+/** Packs parts into a core-spec 3MF: one object whose components carry their colors. */
 export function to3mf(parts: Part[], title: string): Uint8Array {
   const colors = [...new Set(parts.map((p) => p.color))];
   const out = [
