@@ -1,41 +1,21 @@
 import { expect, test } from "bun:test";
-import type { Robot } from "./kit";
 import { fromQuery, toQuery } from "./link";
+import type { Badge } from "./sprite";
 
-const kitty: Robot = {
-  name: "Kitty & Co",
-  head: { kind: "cat", color: "purple" },
-  torso: { kind: "star", color: "yellow", size: 1.15 },
-  arms: { kind: "rocket", color: "white", size: 0.85 },
-  legs: { kind: "springs", color: "purple", size: 1 },
-};
+const badge: Badge = { name: "Me & You", body: "B", art: ["..WW", "KKKK"] };
 
-test("a robot survives the trip through a link", () => {
-  const back = fromQuery(new URLSearchParams(toQuery(kitty)));
-  expect(back).toEqual({
-    ...kitty,
-    legs: { kind: "springs", color: "purple" },
-  });
+test("a badge survives the trip through a link", () => {
+  expect(fromQuery(new URLSearchParams(toQuery(badge)))).toEqual(badge);
 });
 
 test("links stay short and readable", () => {
-  expect(toQuery(kitty)).toBe(
-    "name=Kitty+%26+Co&head=cat-purple&torso=star-yellow-115&arms=rocket-white-85&legs=springs-purple",
-  );
+  expect(toQuery(badge)).toBe("name=Me+%26+You&body=blue&art=2.2W-4K");
 });
 
-test("a link without parts has no robot", () => {
+test("a link without art has no badge", () => {
   expect(fromQuery(new URLSearchParams("tv=1"))).toBeUndefined();
 });
 
-test("missing parts fall back to the first style in blue", () => {
-  const r = fromQuery(new URLSearchParams("head=cat-red"));
-  expect(r?.name).toBe("");
-  expect(r?.head).toEqual({ kind: "cat", color: "red" });
-  expect(r?.legs).toEqual({ kind: "boots", color: "blue" });
-});
-
-test("garbled parts pass through for the builder to reject", () => {
-  const r = fromQuery(new URLSearchParams("arms=noodle-pink-abc"));
-  expect(r?.arms as object).toEqual({ kind: "noodle", color: "pink" });
+test("an unknown body color falls back to white", () => {
+  expect(fromQuery(new URLSearchParams("body=plaid&art=W"))?.body).toBe("W");
 });

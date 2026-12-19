@@ -1,6 +1,6 @@
 // Network first, so a deploy shows on the next load; the cache keeps the app
-// working offline. Navigations share one entry: the robot lives in the query.
-const CACHE = "toybox";
+// working offline. Navigations share one entry: the badge lives in the query.
+const CACHE = "pixelbadge";
 const SHELL = ["./", "main.js", "manifold.wasm", "icon.svg"];
 
 self.addEventListener("install", (event) => {

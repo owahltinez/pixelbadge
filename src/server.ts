@@ -23,4 +23,4 @@ const server = Bun.serve({
     );
   },
 });
-console.log(`toybox on http://localhost:${server.port}`);
+console.log(`pixelbadge on http://localhost:${server.port}`);

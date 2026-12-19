@@ -4,28 +4,36 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { renderSVG } from "uqr";
+import { BOUNDS, build, T } from "../src/badge";
 import {
-  build,
-  type Color,
-  COLORS,
-  KINDS,
-  type Robot,
-  SIZES,
-  type Slot,
-  sizeOf,
-} from "../src/kit";
+  artPixels,
+  naturalWidth,
+  type Pixels,
+  pixelate,
+  suggest,
+} from "../src/image";
 import { fromQuery, toQuery } from "../src/link";
 import { cleanup, loadManifold, type MeshData, meshData } from "../src/mesh";
-import { PRESETS, randomRobot } from "../src/presets";
-import { robotParts, to3mf } from "../src/threemf";
+import { type Letter, LETTERS, PALETTE } from "../src/palette";
+import { PRESETS } from "../src/presets";
+import {
+  type Badge,
+  inks,
+  MAX_COLORS,
+  MAX_SIDE,
+  problems,
+} from "../src/sprite";
+import { type Part, to3mf } from "../src/threemf";
 
 interface State {
-  robot: Robot;
-  slots: Slot[];
-  labels: Record<Slot, string>;
-  colors: { name: Color; hex: string }[];
+  badge: Badge;
+  colors: { letter: Letter; name: string; hex: string }[];
   problems: string[];
   stats: string;
+  used: string;
+  picked: Record<string, boolean>;
+  chosen: { letter: Letter; name: string; hex: string }[];
+  hint: string;
   presets: string[];
   link: string;
   qr: string;
@@ -34,14 +42,14 @@ interface State {
   canSend: boolean;
   editing: boolean;
   choose: (select: HTMLSelectElement) => void;
-  surprise: () => void;
+  upload: (input: HTMLInputElement) => Promise<void>;
   share: () => Promise<void>;
   copy: () => Promise<void>;
   send: () => Promise<void>;
   rename: (name: string) => void;
-  cycle: (slot: Slot, dir: number) => void;
-  resize: (slot: Slot, dir: number) => void;
-  paint: (slot: Slot, color: Color) => void;
+  recolor: (body: Letter) => void;
+  toggle: (color: Letter) => void;
+  scale: (dc: number) => void;
   download: () => void;
 }
 
@@ -60,7 +68,6 @@ function mountViewer(el: HTMLElement) {
   ).texture;
   scene.environmentIntensity = 0.55;
   const sun = new THREE.DirectionalLight("#ffffff", 1.8);
-  // Low front-left key light so face and chest relief casts shadows.
   sun.position.set(-110, 130, 170);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -79,16 +86,22 @@ function mountViewer(el: HTMLElement) {
   bed.rotation.x = -Math.PI / 2;
   bed.receiveShadow = true;
   scene.add(bed);
-  // Scenes are z-up with -y at the front; three is y-up facing +z.
-  const toy = new THREE.Group();
-  toy.rotation.x = -Math.PI / 2;
-  scene.add(toy);
+  // Stands the badge up with its back, the art, toward the camera.
+  const [w, h] = [0, 1].map((i) => BOUNDS.max[i] - BOUNDS.min[i]);
+  const stand = new THREE.Group();
+  stand.rotation.y = Math.PI;
+  scene.add(stand);
+  const badge = new THREE.Group();
+  badge.position.set(-BOUNDS.min[0] - w / 2, 2 - BOUNDS.min[1], -T / 2);
+  stand.add(badge);
 
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 3000);
   const controls = new OrbitControls(camera, gl.domElement);
   controls.autoRotate = true;
   controls.autoRotateSpeed = 1.2;
   controls.enableDamping = true;
+  controls.target.set(0, h / 2, 0);
+  camera.position.set(0, h * 0.7, h * 2.4);
   new ResizeObserver(() => {
     gl.setSize(el.clientWidth, el.clientHeight);
     camera.aspect = el.clientWidth / el.clientHeight;
@@ -99,12 +112,11 @@ function mountViewer(el: HTMLElement) {
     gl.render(scene, camera);
   });
 
-  let framed = 0;
-  return (parts: { mesh: MeshData; color: string }[], height: number) => {
-    for (const child of [...toy.children] as THREE.Mesh[]) {
+  return (parts: { mesh: MeshData; color: string }[]) => {
+    for (const child of [...badge.children] as THREE.Mesh[]) {
       child.geometry.dispose();
       (child.material as THREE.Material).dispose();
-      toy.remove(child);
+      badge.remove(child);
     }
     for (const { mesh: part, color } of parts) {
       const indexed = new THREE.BufferGeometry();
@@ -113,30 +125,53 @@ function mountViewer(el: HTMLElement) {
         new THREE.BufferAttribute(part.positions, 3),
       );
       indexed.setIndex(new THREE.BufferAttribute(part.indices, 1));
-      // Smooth curves, crisp edges.
       const geometry = toCreasedNormals(indexed, Math.PI / 6);
       indexed.dispose();
       const mesh = new THREE.Mesh(
         geometry,
         new THREE.MeshPhysicalMaterial({
           color,
-          roughness: 0.35,
-          clearcoat: 0.4,
-          clearcoatRoughness: 0.3,
+          roughness: 0.45,
+          clearcoat: 0.2,
         }),
       );
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      toy.add(mesh);
-    }
-    // Reframe only when the toy's size changes noticeably, not on every edit.
-    const reach = Math.max(height, 40);
-    if (Math.abs(reach - framed) / reach > 0.25) {
-      framed = reach;
-      controls.target.set(0, height / 2, 0);
-      camera.position.set(0, height * 0.75, reach * 2.4);
+      badge.add(mesh);
     }
   };
+}
+
+/** Draws the art on a canvas, one square per pixel with faint grid lines. */
+function drawArt(canvas: HTMLCanvasElement, badge: Badge) {
+  const { art } = badge;
+  const cols = art[0].length;
+  // As wide as the panel, but never taller than 320 px.
+  const room = (canvas.parentElement as HTMLElement).clientWidth - 24;
+  const size = Math.max(1, Math.floor(Math.min(room / cols, 320 / art.length)));
+  canvas.width = size * cols;
+  canvas.height = size * art.length;
+  const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
+  for (const [r, row] of art.entries()) {
+    for (const [c, ch] of [...row].entries()) {
+      // Letters outside the palette, from a hand-edited link, show magenta.
+      ctx.fillStyle =
+        PALETTE[ch === "." ? badge.body : (ch as Letter)]?.hex ?? "#FF00FF";
+      ctx.fillRect(c * size, r * size, size, size);
+    }
+  }
+  if (size < 6) return;
+  ctx.strokeStyle = "rgba(128, 128, 128, 0.35)";
+  ctx.beginPath();
+  for (let c = 1; c < cols; c++) {
+    ctx.moveTo(c * size + 0.5, 0);
+    ctx.lineTo(c * size + 0.5, canvas.height);
+  }
+  for (let r = 1; r < art.length; r++) {
+    ctx.moveTo(0, r * size + 0.5);
+    ctx.lineTo(canvas.width, r * size + 0.5);
+  }
+  ctx.stroke();
 }
 
 // Offline support and installing as an app.
@@ -145,23 +180,16 @@ navigator.serviceWorker?.register("sw.js").catch((err) => {
 });
 const manifold = await loadManifold(() => "manifold.wasm");
 
-const SLOTS: Slot[] = ["head", "torso", "arms", "legs"];
 const params = new URLSearchParams(location.search);
 const renderer = new Renderer<State>({
-  robot: {
-    name: "",
-    ...Object.fromEntries(
-      SLOTS.map((s) => [s, { kind: KINDS[s][0], color: "blue" }]),
-    ),
-  } as Robot,
-  slots: SLOTS,
-  labels: { head: "Head", torso: "Body", arms: "Arms", legs: "Legs" },
-  colors: Object.entries(COLORS).map(([name, hex]) => ({
-    name: name as Color,
-    hex,
-  })),
+  badge: PRESETS[0],
+  colors: LETTERS.map((letter) => ({ letter, ...PALETTE[letter] })),
   problems: [],
   stats: "",
+  used: "",
+  picked: {},
+  chosen: [],
+  hint: "",
   presets: PRESETS.map((p) => p.name),
   link: "",
   qr: "",
@@ -170,14 +198,14 @@ const renderer = new Renderer<State>({
   canSend: "share" in navigator,
   editing: !params.has("tv"),
   choose: () => {},
-  surprise: () => {},
+  upload: async () => {},
   share: async () => {},
   copy: async () => {},
   send: async () => {},
   rename: () => {},
-  cycle: () => {},
-  resize: () => {},
-  paint: () => {},
+  recolor: () => {},
+  toggle: () => {},
+  scale: () => {},
   download: () => {},
 });
 const $ = renderer.$;
@@ -191,15 +219,27 @@ await initMancha({
     const show = mountViewer(
       document.getElementById("viewport") as HTMLElement,
     );
+    const canvas = document.getElementById("art") as HTMLCanvasElement;
 
-    const render = (robot: Robot) => {
+    /** The badge's parts in print pose, art colors first. */
+    const parts = (badge: Badge): Part[] => {
+      const built = build(manifold, badge);
+      return [
+        ...built.inks.map(({ letter, solid }) => ({
+          name: PALETTE[letter].name,
+          mesh: meshData(solid),
+          color: letter,
+        })),
+        { name: "body", mesh: meshData(built.body), color: badge.body },
+      ];
+    };
+    const render = (badge: Badge) => {
+      const found = problems(badge);
+      $.problems = found;
+      if (found.length) return;
       const started = performance.now();
-      let parts: { mesh: MeshData; color: string }[];
       try {
-        parts = build(manifold, robot).map((p) => ({
-          mesh: meshData(p.print.transform(p.toRobot)),
-          color: COLORS[p.color],
-        }));
+        show(parts(badge).map((p) => ({ ...p, color: PALETTE[p.color].hex })));
       } catch (err) {
         $.problems = [(err as Error).message];
         return;
@@ -207,49 +247,101 @@ await initMancha({
         // Meshes are copied out, so free the WASM side of every edit.
         cleanup();
       }
-      let height = 0;
-      for (const { mesh } of parts) {
-        for (let i = 2; i < mesh.positions.length; i += 3) {
-          height = Math.max(height, mesh.positions[i]);
-        }
-      }
-      $.problems = [];
-      $.stats = `${parts.length} parts · ${height.toFixed(0)} mm tall · ${(performance.now() - started).toFixed(0)} ms`;
-      show(parts, height);
+      $.stats = `${badge.art[0].length} × ${badge.art.length} px · ${(performance.now() - started).toFixed(0)} ms`;
       document.body.dataset.ready = "1";
     };
-    /** Shows a robot and puts it in the address bar, ready to share. */
-    const update = (robot: Robot) => {
-      $.robot = robot;
+    /** Shows a badge and puts it in the address bar, ready to share. */
+    const update = (badge: Badge, rebuild = true) => {
+      $.badge = badge;
+      const colors = [badge.body, ...inks(badge)];
+      $.used = `${$.chosen.length} of ${MAX_COLORS}`;
+      $.hint = `kobra slice ${slug(badge)}.3mf ${colors.map((l) => `--slot-for ${PALETTE[l].name}=SLOT`).join(" ")}`;
       const tv = params.has("tv") ? "&tv=1" : "";
-      history.replaceState(null, "", `?${toQuery(robot)}${tv}`);
-      render(robot);
+      history.replaceState(null, "", `?${toQuery(badge)}${tv}`);
+      drawArt(canvas, badge);
+      if (rebuild) render(badge);
     };
+    const slug = (badge: Badge) =>
+      badge.name.toLowerCase().replace(/\W+/g, "-").replace(/^-|-$/g, "") ||
+      "badge";
+
+    // The image the art was scaled from: an upload, or the art itself.
+    let source: Pixels = artPixels(PRESETS[0].art);
+    /** Sets the filaments the art may use. */
+    const choose = (colors: Letter[]) => {
+      $.picked = Object.fromEntries(colors.map((l) => [l, true]));
+      $.chosen = colors.map((letter) => ({ letter, ...PALETTE[letter] }));
+    };
+    /** Rescales the source to `cols` pixels across in the chosen filaments. */
+    const fit = (cols: number, base: Badge) => {
+      const colors = $.chosen.map((c) => c.letter);
+      const art = pixelate(source, cols, colors);
+      update({ ...base, art: art.map((r) => r.replaceAll(base.body, ".")) });
+    };
+    /** Shows a badge's own art, ready to rescale. */
+    const load = (badge: Badge) => {
+      source = artPixels(badge.art);
+      choose([badge.body, ...inks(badge)]);
+      update(badge);
+    };
+    /** Scales an image file into art. */
+    const open = async (file: File) => {
+      let bitmap: ImageBitmap;
+      try {
+        bitmap = await createImageBitmap(file);
+      } catch (err) {
+        $.problems = [`Couldn't read ${file.name}: ${(err as Error).message}`];
+        return;
+      }
+      const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext(
+        "2d",
+      );
+      if (!ctx) return;
+      ctx.drawImage(bitmap, 0, 0);
+      source = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+      bitmap.close();
+      const name = file.name.replace(/\.[^.]*$/, "");
+      const cols = naturalWidth(source);
+      const { colors, body } = suggest(pixelate(source, cols), $.badge.body);
+      choose(colors);
+      fit(cols, { ...$.badge, name, body });
+    };
+    document.addEventListener("dragover", (e) => e.preventDefault());
+    document.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const file = e.dataTransfer?.files[0];
+      if (file) open(file);
+    });
+    new ResizeObserver(() => drawArt(canvas, $.badge)).observe(
+      canvas.parentElement as HTMLElement,
+    );
+
     const dialog = document.getElementById("share") as HTMLDialogElement;
     // Clicks outside the content land on the dialog itself: the backdrop.
     dialog.addEventListener("click", (e) => {
       if (e.target === dialog) dialog.close();
     });
-    const change = (slot: Slot, patch: Partial<Robot[Slot]>) =>
-      update({ ...$.robot, [slot]: { ...$.robot[slot], ...patch } });
 
     $.choose = (select: HTMLSelectElement) => {
       const preset = PRESETS.find((p) => p.name === select.value);
       // Back to the placeholder, so picking the same example again reloads it.
       select.value = "";
-      if (preset) update(preset);
+      if (preset) load(preset);
     };
-    $.surprise = () => update(randomRobot());
-    /** Opens the share dialog with a QR code for this robot's link. */
+    $.upload = async (input: HTMLInputElement) => {
+      const file = input.files?.[0];
+      // Cleared, so picking the same file again reloads it.
+      input.value = "";
+      if (file) await open(file);
+    };
+    /** Opens the share dialog with a QR code for this badge's link. */
     $.share = async () => {
-      // The robot only; TV mode is the viewer's choice.
-      const link = `${location.origin}${location.pathname}?${toQuery($.robot)}`;
+      const link = `${location.origin}${location.pathname}?${toQuery($.badge)}`;
       // Dark on white with the 4-module quiet zone scanners expect.
-      const qr = renderSVG(link, { ecc: "M", border: 4 }).replace(
+      const qr = renderSVG(link, { ecc: "L", border: 4 }).replace(
         "<svg ",
         '<svg width="100%" height="100%" shape-rendering="crispEdges" ',
       );
-      // Open once rendered, so the dialog never flashes empty.
       await Promise.all([
         renderer.set("link", link),
         renderer.set("qr", qr),
@@ -273,7 +365,7 @@ await initMancha({
     $.send = async () => {
       try {
         await navigator.share({
-          title: $.robot.name || "My robot",
+          title: $.badge.name || "My badge",
           url: $.link,
         });
       } catch (err) {
@@ -283,40 +375,39 @@ await initMancha({
         }
       }
     };
-    $.rename = (name: string) => update({ ...$.robot, name });
-    $.cycle = (slot: Slot, dir: number) => {
-      const kinds = KINDS[slot];
-      const i = kinds.indexOf($.robot[slot].kind);
-      change(slot, { kind: kinds[(i + dir + kinds.length) % kinds.length] });
+    $.rename = (name: string) => update({ ...$.badge, name }, false);
+    const cols = () => $.badge.art[0].length;
+    $.recolor = (body: Letter) => fit(cols(), { ...$.badge, body });
+    /** Adds or drops a filament; the badge color stays, and four is the most. */
+    $.toggle = (color: Letter) => {
+      const colors = $.chosen.map((c) => c.letter);
+      if (colors.includes(color)) {
+        if (color === $.badge.body) return;
+        choose(colors.filter((l) => l !== color));
+      } else {
+        if (colors.length >= MAX_COLORS) return;
+        choose([...colors, color]);
+      }
+      fit(cols(), $.badge);
     };
-    $.resize = (slot: Slot, dir: number) =>
-      change(slot, {
-        size: sizeOf({
-          ...$.robot[slot],
-          size: sizeOf($.robot[slot]) + dir * SIZES.step,
-        }),
-      });
-    $.paint = (slot: Slot, color: Color) => change(slot, { color });
-    /** Saves the robot's parts in print pose as one 3MF. */
+    $.scale = (dc: number) =>
+      fit(Math.max(1, Math.min(MAX_SIDE, cols() + dc)), $.badge);
+    /** Saves the badge in print pose as one multi-color 3MF. */
     $.download = () => {
       let bytes: Uint8Array;
       try {
-        bytes = to3mf(robotParts(build(manifold, $.robot)), $.robot.name);
+        bytes = to3mf(parts($.badge), $.badge.name || "Badge");
       } catch (err) {
         $.problems = [(err as Error).message];
         return;
       } finally {
         cleanup();
       }
-      const slug = $.robot.name
-        .toLowerCase()
-        .replace(/\W+/g, "-")
-        .replace(/^-|-$/g, "");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(
         new Blob([bytes as BlobPart], { type: "model/3mf" }),
       );
-      a.download = `${slug || "robot"}.3mf`;
+      a.download = `${slug($.badge)}.3mf`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href));
     };
@@ -325,6 +416,6 @@ await initMancha({
       if (e.key === "e" && !typing && !dialog.open) $.editing = !$.editing;
     });
 
-    update(fromQuery(params) ?? randomRobot());
+    load(fromQuery(params) ?? PRESETS[0]);
   },
 });

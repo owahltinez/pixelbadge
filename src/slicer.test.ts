@@ -1,78 +1,52 @@
-import { afterEach, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Manifold } from "manifold-3d";
-import { build, KINDS, type Robot, SIZES, type Slot } from "./kit";
+import { build } from "./badge";
 import { cleanup, loadManifold, meshData } from "./mesh";
+import { PRESETS } from "./presets";
 import { to3mf } from "./threemf";
 
 const ORCA = "/Applications/OrcaSlicer.app";
 const KOBRA = Bun.which("kobra");
 const m = await loadManifold();
-afterEach(cleanup);
 
-const robot = (slot: Slot, kind: string, size: number): Robot => ({
-  name: "test",
-  head: { kind: "box", color: "blue" },
-  torso: { kind: "box", color: "blue" },
-  arms: { kind: "tube", color: "blue" },
-  legs: { kind: "boots", color: "blue" },
-  [slot]: { kind, color: "blue", size },
-});
-
-// Every size the controls can reach: outlines can pinch at any of them.
-const STEPS = Array.from(
-  { length: Math.round((SIZES.max - SIZES.min) / SIZES.step) + 1 },
-  (_, i) => SIZES.min + i * SIZES.step,
-);
-
-// Built lazily: each test frees its manifolds when it ends.
-const parts: [string, () => Manifold][] = [
-  ...(Object.keys(KINDS) as Slot[]).flatMap((slot) =>
-    KINDS[slot].flatMap((kind) =>
-      STEPS.map((size): [string, () => Manifold] => [
-        `${slot} ${kind} at ${size}`,
-        () =>
-          build(m, robot(slot, kind, size)).find((p) => p.slot === slot)!.print,
-      ]),
-    ),
-  ),
-];
-
-// The slicer is the judge of printability: it must find nothing to support.
-// Parts go through the same 3MF hand-off the app downloads.
-test.skipIf(!existsSync(ORCA) || !KOBRA).each(parts)(
-  "%s needs no support",
-  async (_, part) => {
-    const dir = mkdtempSync(join(tmpdir(), "toybox-"));
-    const file = join(dir, "part.3mf");
-    const mesh = meshData(part());
-    await Bun.write(
-      file,
-      to3mf([{ name: "part", mesh, color: "blue" }], "part"),
+// The download goes through kobra as one object, swapping filament only within the inlay's layers.
+test.skipIf(!existsSync(ORCA) || !KOBRA)(
+  "kobra slices a badge as one multi-color object",
+  async () => {
+    const { body, inks } = build(m, PRESETS[0]);
+    const bytes = to3mf(
+      [
+        { name: "W", mesh: meshData(inks[0].solid), color: "W" },
+        { name: "body", mesh: meshData(body), color: "B" },
+      ],
+      "Dino",
     );
-    const args = [
-      "enable_support=1",
-      "support_type=normal(auto)",
-      "support_threshold_angle=40",
-      "bridge_no_support=1",
-    ];
-    const proc = Bun.spawnSync(
+    cleanup();
+    const dir = mkdtempSync(join(tmpdir(), "pixelbadge-"));
+    const file = join(dir, "dino.3mf");
+    await Bun.write(file, bytes);
+    const slice = Bun.spawnSync(
       [
         KOBRA as string,
         "slice",
         file,
         "--slot-for",
-        "blue=1",
-        ...args.flatMap((a) => ["--set", a]),
+        "white=1",
+        "--slot-for",
+        "blue=4",
       ],
       { stderr: "pipe" },
     );
-    expect(proc.exitCode).toBe(0);
+    expect(slice.stderr.toString()).toBe("");
+    expect(slice.exitCode).toBe(0);
     const gcode = readdirSync(dir).find((f) => f.endsWith(".gcode")) as string;
     const text = await Bun.file(join(dir, gcode)).text();
-    expect(text.match(/^;TYPE:Support/gm)?.length ?? 0).toBe(0);
+    const tools = text.match(/^T\d/gm) ?? [];
+    expect(new Set(tools)).toEqual(new Set(["T0", "T3"]));
+    // Three inlay layers, so about three swaps, not one per layer of the badge.
+    expect(tools.length).toBeLessThan(8);
   },
-  120_000,
+  180_000,
 );

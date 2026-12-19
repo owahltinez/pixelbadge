@@ -1,39 +1,22 @@
-import { type Choice, type Color, KINDS, type Robot, type Slot } from "./kit";
+import { letterOf, PALETTE } from "./palette";
+import { type Badge, decodeArt, encodeArt } from "./sprite";
 
-const SLOTS = Object.keys(KINDS) as Slot[];
-
-/** A robot as URL parameters: `head=cat-purple`, plus the size in % unless 100. */
-export function toQuery(robot: Robot): string {
-  const params = new URLSearchParams({ name: robot.name });
-  for (const slot of SLOTS) {
-    const { kind, color, size = 1 } = robot[slot];
-    const pct = Math.round(size * 100);
-    params.set(slot, [kind, color, ...(pct === 100 ? [] : [pct])].join("-"));
-  }
-  return params.toString();
+/** A badge as URL parameters: `name`, `body` color name and run-length `art`. */
+export function toQuery(badge: Badge): string {
+  return new URLSearchParams({
+    name: badge.name,
+    body: PALETTE[badge.body].name,
+    art: encodeArt(badge.art),
+  }).toString();
 }
 
-/** The robot in a link, if it names any part; `build` validates the rest. */
-export function fromQuery(params: URLSearchParams): Robot | undefined {
-  if (!SLOTS.some((s) => params.has(s))) return undefined;
-  const choice = (slot: Slot): Choice => {
-    const [kind = KINDS[slot][0], color = "blue", pct] = (
-      params.get(slot) ?? ""
-    )
-      .split("-")
-      .map((s) => s || undefined);
-    const size = Number(pct) / 100;
-    return {
-      kind,
-      color: color as Color,
-      ...(size > 0 && size !== 1 ? { size } : {}),
-    };
-  };
+/** The badge in a link, if it has art; `problems` validates the rest. */
+export function fromQuery(params: URLSearchParams): Badge | undefined {
+  const art = decodeArt(params.get("art") ?? "");
+  if (!art) return undefined;
   return {
     name: params.get("name") ?? "",
-    ...(Object.fromEntries(SLOTS.map((s) => [s, choice(s)])) as Record<
-      Slot,
-      Choice
-    >),
+    body: letterOf(params.get("body") ?? "") ?? "W",
+    art,
   };
 }

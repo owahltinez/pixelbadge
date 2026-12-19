@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Toybox",
-  "short_name": "Toybox",
-  "description": "Design a 3D-printable robot toy",
+  "name": "Pixel Badge",
+  "short_name": "Pixel Badge",
+  "description": "Design a 3D-printable pixel-art badge holder",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

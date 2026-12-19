@@ -7,137 +7,222 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#111827">
-    <title>Toybox</title>
+    <title>Pixel Badge</title>
     <!-- Dark and blank until mancha mounts, which waits for the 3D engine. -->
     <style>
-      html { background: #111827; }
-      body:not([data-mounted]) { visibility: hidden; }
+    html {
+      background: #111827;
+    }
+    body:not([data-mounted]) {
+      visibility: hidden;
+    }
     </style>
     <script type="module" src="./main.js"></script>
   </head>
-  <body class="m-0 h-dvh w-dvw flex flex-col md:flex-row bg-gray-900 text-white font-sans overflow-hidden">
+  <body
+    class="m-0 h-dvh w-dvw flex flex-col md:flex-row bg-gray-900 text-white font-sans overflow-hidden"
+  >
     <main class="flex-1 min-h-0 min-w-0 relative">
       <div id="viewport" class="absolute inset-0"></div>
-      <h1 class="absolute top-3 left-4 md:top-6 md:left-8 m-0 text-3xl md:text-6xl font-bold text-gray-800" :text="robot.name"></h1>
+      <h1
+        class="absolute top-3 left-4 md:top-6 md:left-8 m-0 text-3xl md:text-6xl font-bold text-gray-800"
+        :text="badge.name"
+      >
+        Pixel Badge
+      </h1>
       <ul
         :show="problems.length"
         class="absolute bottom-3 left-4 md:bottom-6 md:left-8 m-0 p-3 md:p-4 list-none rounded-lg bg-red-900/80 md:text-xl"
       >
         <li :for="problem in problems" :text="problem"></li>
       </ul>
-      <p class="absolute bottom-2 right-4 md:bottom-6 md:right-8 m-0 text-xs md:text-lg text-gray-500" :text="stats"></p>
+      <p
+        class="absolute bottom-2 right-4 md:bottom-6 md:right-8 m-0 text-xs md:text-lg text-gray-500"
+        :text="stats"
+      ></p>
     </main>
     <aside
       :show="editing"
-      class="h-[55dvh] md:h-auto md:w-[26rem] shrink-0 flex flex-col gap-3 md:gap-4 p-3 md:p-5 bg-gray-800 overflow-y-auto"
+      class="h-[60dvh] md:h-auto md:w-[28rem] shrink-0 flex flex-col gap-3 md:gap-4 p-3 md:p-5 bg-gray-800 overflow-y-auto"
     >
       <label class="flex flex-col gap-1 text-sm text-gray-300">
         Name
         <input
           class="bg-gray-900 text-white text-2xl rounded-lg px-3 py-2 border border-gray-600"
-          :prop:value="robot.name"
+          :prop:value="badge.name"
           :on:input="rename($event.target.value)"
-        />
+        >
       </label>
       <div class="flex gap-2">
         <select
-          aria-label="Example robots"
+          aria-label="Example badges"
           class="flex-1 min-w-0 bg-gray-700 text-white text-lg rounded-lg px-3 border-0"
           :on:change="choose($event.target)"
         >
           <option value="" disabled selected>Examples…</option>
           <option :for="p in presets" :attr:value="p" :text="p"></option>
         </select>
-        <button
-          class="h-12 px-4 rounded-lg bg-gray-700 hover:bg-gray-600 text-lg font-semibold"
-          :on:click="surprise()"
-        >🎲 Surprise me</button>
+        <label
+          class="h-12 px-4 flex items-center rounded-lg bg-green-700 hover:bg-green-600 text-lg font-semibold cursor-pointer"
+        >
+          Upload image
+          <input
+            type="file"
+            accept="image/*"
+            class="sr-only"
+            :on:change="upload($event.target)"
+          >
+        </label>
       </div>
-      <section :for="slot in slots" class="flex flex-col gap-2 p-3 rounded-xl bg-gray-900">
+      <section class="flex flex-col gap-2 p-3 rounded-xl bg-gray-900">
+        <h2 class="m-0 text-lg font-semibold text-gray-300">Art</h2>
+        <canvas
+          id="art"
+          role="img"
+          aria-label="The art as it will print, one square per pixel"
+          class="self-center rounded"
+        ></canvas>
         <div class="flex items-center gap-2">
-          <h2 class="m-0 w-20 text-lg font-semibold text-gray-300" :text="labels[slot]"></h2>
+          <span class="flex-1 text-sm text-gray-400">Pixels across</span>
           <button
-            class="w-12 h-12 rounded-lg bg-gray-700 hover:bg-gray-600 text-2xl"
-            :attr:aria-label="'Previous ' + labels[slot]"
-            :on:click="cycle(slot, -1)"
-          >◀</button>
-          <span class="flex-1 text-center text-2xl font-bold capitalize" :text="robot[slot].kind"></span>
+            type="button"
+            class="w-10 h-9 rounded-lg bg-gray-700 hover:bg-gray-600 text-xl"
+            aria-label="Fewer pixels"
+            :on:click="scale(-1)"
+          >
+            −
+          </button>
+          <span class="w-10 text-center" :text="badge.art[0].length"></span>
           <button
-            class="w-12 h-12 rounded-lg bg-gray-700 hover:bg-gray-600 text-2xl"
-            :attr:aria-label="'Next ' + labels[slot]"
-            :on:click="cycle(slot, 1)"
-          >▶</button>
+            type="button"
+            class="w-10 h-9 rounded-lg bg-gray-700 hover:bg-gray-600 text-xl"
+            aria-label="More pixels"
+            :on:click="scale(1)"
+          >
+            +
+          </button>
         </div>
-        <div class="flex items-center gap-2">
-          <span class="w-20 text-sm text-gray-400">Size</span>
-          <button
-            class="w-12 h-10 rounded-lg bg-gray-700 hover:bg-gray-600 text-2xl"
-            :attr:aria-label="'Smaller ' + labels[slot]"
-            :on:click="resize(slot, -1)"
-          >−</button>
-          <span class="flex-1 text-center text-xl" :text="Math.round((robot[slot].size ?? 1) * 100) + '%'"></span>
-          <button
-            class="w-12 h-10 rounded-lg bg-gray-700 hover:bg-gray-600 text-2xl"
-            :attr:aria-label="'Bigger ' + labels[slot]"
-            :on:click="resize(slot, 1)"
-          >+</button>
+        <p class="m-0 text-xs text-gray-400">
+          Upload or drop a sprite. Its colors snap to the filaments you pick
+          below; a transparent or plain background becomes the badge color.
+        </p>
+      </section>
+      <section class="flex flex-col gap-2 p-3 rounded-xl bg-gray-900">
+        <div class="flex items-center justify-between">
+          <h2 class="m-0 text-lg font-semibold text-gray-300">Colors</h2>
+          <span class="text-sm text-gray-400" :text="used"></span>
         </div>
-        <div class="flex items-start gap-2">
-          <span class="w-20 pt-2 text-sm text-gray-400">Color</span>
-          <div class="flex flex-1 flex-wrap gap-2">
-            <button
-              :for="c in colors"
-              class="w-8 h-8 md:w-10 md:h-10 rounded-full border-4"
-              :class="robot[slot].color === c.name ? 'border-white' : 'border-gray-600'"
-              :attr:style="'background-color: ' + c.hex"
-              :attr:title="c.name"
-              :attr:aria-label="labels[slot] + ' ' + c.name"
-              :attr:aria-pressed="robot[slot].color === c.name"
-              :on:click="paint(slot, c.name)"
-            ></button>
-          </div>
-        </div>
+        <fieldset
+          class="flex flex-wrap gap-2 m-0 p-0 border-0"
+          aria-label="Filaments"
+        >
+          <button
+            type="button"
+            :for="c in colors"
+            class="w-8 h-8 md:w-9 md:h-9 rounded-full border-4"
+            :class="picked[c.letter] ? 'border-white' : 'border-transparent'"
+            :attr:style="'background-color: ' + c.hex"
+            :attr:title="c.name"
+            :attr:aria-label="'Use ' + c.name"
+            :attr:aria-pressed="picked[c.letter] === true"
+            :on:click="toggle(c.letter)"
+          ></button>
+        </fieldset>
+        <h3 class="m-0 text-sm font-normal text-gray-400">
+          Badge color, behind the art
+        </h3>
+        <fieldset
+          class="flex flex-wrap gap-2 m-0 p-0 border-0"
+          aria-label="Badge color"
+        >
+          <button
+            type="button"
+            :for="c in chosen"
+            class="w-8 h-8 md:w-9 md:h-9 rounded-full border-4"
+            :class="badge.body === c.letter ? 'border-white' : 'border-gray-600'"
+            :attr:style="'background-color: ' + c.hex"
+            :attr:title="c.name"
+            :attr:aria-label="'Badge ' + c.name"
+            :attr:aria-pressed="badge.body === c.letter"
+            :on:click="recolor(c.letter)"
+          ></button>
+        </fieldset>
       </section>
       <div class="flex gap-2">
         <button
+          type="button"
           class="px-6 py-4 rounded-xl bg-gray-700 hover:bg-gray-600 text-2xl font-bold"
           :on:click="share()"
-        >Share</button>
+        >
+          Share
+        </button>
         <button
+          type="button"
           class="flex-1 py-4 rounded-xl bg-green-700 hover:bg-green-600 text-2xl font-bold"
           :on:click="download()"
-        >Download</button>
+        >
+          Download
+        </button>
       </div>
-      <p class="hidden md:block m-0 text-xs text-gray-500">Press E to hide this panel.</p>
+      <p class="m-0 text-xs text-gray-400">
+        Prints back face down, one multi-color object, with
+        <a class="text-gray-300" href="https://github.com/owahltinez/kobra"
+          >kobra</a
+        >:
+        <code
+          class="block mt-1 p-2 rounded bg-gray-900 text-gray-300 break-all"
+          :text="hint"
+        ></code>
+      </p>
+      <p class="hidden md:block m-0 text-xs text-gray-500">
+        Press E to hide this panel.
+      </p>
     </aside>
-    <dialog id="share" aria-labelledby="share-title" class="p-0 w-96 rounded-xl bg-gray-800 text-white">
+    <dialog
+      id="share"
+      aria-labelledby="share-title"
+      class="p-0 w-96 rounded-xl bg-gray-800 text-white"
+    >
       <div class="flex flex-col items-center gap-4 p-5">
-        <h2 id="share-title" class="m-0 text-2xl font-bold text-center" :text="'Share ' + (robot.name || 'your robot')"></h2>
+        <h2
+          id="share-title"
+          class="m-0 text-2xl font-bold text-center"
+          :text="'Share ' + (badge.name || 'your badge')"
+        >
+          Share
+        </h2>
         <div
           role="img"
-          aria-label="QR code with the link to this robot"
+          aria-label="QR code with the link to this badge"
           class="w-64 max-w-full aspect-square rounded-xl overflow-hidden"
           :html="qr"
         ></div>
-        <p class="m-0 text-center text-gray-300">Scan with a phone to open this robot.</p>
+        <p class="m-0 text-center text-gray-300">
+          Scan with a phone to open this badge.
+        </p>
         <div class="flex flex-col w-full gap-1">
           <div class="flex gap-2">
             <input
               id="share-link"
               readonly
-              aria-label="Link to this robot"
+              aria-label="Link to this badge"
               class="flex-1 min-w-0 bg-gray-900 text-gray-200 font-mono text-sm rounded-lg px-3 py-2 border border-gray-600"
               :prop:value="link"
               :on:focus="$event.target.select()"
-            />
+            >
             <button
+              type="button"
               autofocus
               class="w-24 rounded-lg bg-gray-700 hover:bg-gray-600 font-semibold"
               :on:click="copy()"
               :text="copied ? 'Copied!' : 'Copy'"
             ></button>
           </div>
-          <p role="status" class="m-0 min-h-5 text-sm text-center text-gray-300" :text="note"></p>
+          <p
+            role="status"
+            class="m-0 min-h-5 text-sm text-center text-gray-300"
+            :text="note"
+          ></p>
         </div>
         <form method="dialog" class="flex w-full gap-2">
           <button
@@ -145,8 +230,15 @@
             :show="canSend"
             class="flex-1 py-3 rounded-xl bg-green-700 hover:bg-green-600 text-lg font-bold"
             :on:click="send()"
-          >Send…</button>
-          <button class="flex-1 py-3 rounded-xl bg-gray-700 hover:bg-gray-600 text-lg font-bold">Done</button>
+          >
+            Send…
+          </button>
+          <button
+            type="submit"
+            class="flex-1 py-3 rounded-xl bg-gray-700 hover:bg-gray-600 text-lg font-bold"
+          >
+            Done
+          </button>
         </form>
       </div>
     </dialog>
