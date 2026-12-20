@@ -13,7 +13,8 @@ const LIP = 2; // lip overlap onto the card
 const LIP_H = 1.6; // chamfer rise under the lip (51 degree overhang)
 const LAND = 0.4; // flat lip top above the chamfer
 const SPRING: [number, number] = [6, 15]; // tongue cut into the back plate under each side lip
-const STOP = [0.6, 1, 3]; // bump above the middle of the card's top edge (height, ramp run, width); the card bows over it going in
+const STOP = [0.6, 1, 3]; // bumps above the card's top edge (height, ramp run, width); the card bows over them going in
+const STOP_X = 10; // each bump's centre from its side of the pocket, clear of the lips and the card's rounded corners
 const PRESS = 1.0; // tongue bump height for PLA
 const SLOT = [15, 4]; // fits badge-clip straps, lanyard clasps and split rings
 /** Art depth on the back face: three layers hide a dark body behind white. */
@@ -92,8 +93,8 @@ export function build(m: ManifoldToplevel, badge: Badge): Built {
   ])
     .extrude(STOP[2])
     .rotate([90, 0, 90])
-    .translate([(PK[0] - STOP[2]) / 2, PK[1], BT]);
-  const sleeve = outline.subtract(cuts).add(sides(bump)).add(stop);
+    .translate([STOP_X - STOP[2] / 2, PK[1], BT]);
+  const sleeve = outline.subtract(cuts).add(sides(bump)).add(sides(stop));
 
   const layers = pixels(m, badge).map(({ letter, area }) => ({
     letter,
