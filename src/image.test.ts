@@ -62,7 +62,7 @@ test("a photo-like image with no repeated runs keeps its size", () => {
 
 test("big images shrink to fit the largest sprite", () => {
   const noisy = (n: number) => "rwkb".repeat(n);
-  expect(naturalWidth(image([noisy(25), noisy(25).slice(1) + "r"]))).toBe(48);
+  expect(naturalWidth(image([noisy(25), noisy(25).slice(1) + "r"]))).toBe(64);
   expect(
     naturalWidth(
       image(

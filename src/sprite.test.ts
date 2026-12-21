@@ -43,6 +43,6 @@ test("problems: too many colors, ragged rows, bad letters, too big", () => {
   ]);
   expect(problems(badge(["WW", "W"]))[0]).toMatch(/as wide/);
   expect(problems(badge(["Wx"]))[0]).toMatch(/palette letters/);
-  expect(problems(badge(["W".repeat(MAX_SIDE + 1)]))[0]).toMatch(/1 to 48/);
-  expect(problems(badge([]))[0]).toMatch(/1 to 48/);
+  expect(problems(badge(["W".repeat(MAX_SIDE + 1)]))[0]).toMatch(/1 to 64/);
+  expect(problems(badge([]))[0]).toMatch(/1 to 64/);
 });

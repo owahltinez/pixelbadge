@@ -33,7 +33,7 @@ three.js and manifold-3d app, with the robot kit swapped for one badge.
 A sprite with a transparent background, or one solid background color, works
 best. The background is cropped, and an upscaled sprite is found at its own
 resolution from the runs of same-colored pixels, so an 8x Mario comes back as
-12 x 16. Bigger images shrink to 48 pixels on their long side; "Pixels across"
+12 x 16. Bigger images shrink to 64 pixels on their long side; "Pixels across"
 rescales from the original. A solid background's color becomes the badge's,
 and upload suggests the art's commonest colors; pick any one to four, and
 which of them is the badge.

@@ -9,7 +9,7 @@ export interface Badge {
 /** The ACE holds four spools: the body and up to three inlay colors. */
 export const MAX_COLORS = 4;
 /** Largest sprite side in pixels; finer pixels than ~1 mm don't print. */
-export const MAX_SIDE = 48;
+export const MAX_SIDE = 64;
 
 const PIXEL = new RegExp(`^[.${LETTERS.join("")}]+$`);
 
