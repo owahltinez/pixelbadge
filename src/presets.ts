@@ -1,4 +1,5 @@
 import type { Badge } from "./sprite";
+import { SPRITE_PRESETS } from "./sprite-presets";
 
 /** An example badge and its name in the list. */
 export type Preset = Badge & { name: string };
@@ -1183,4 +1184,5 @@ export const PRESETS: Preset[] = [
       "...KKKKK",
     ],
   },
+  ...SPRITE_PRESETS,
 ];

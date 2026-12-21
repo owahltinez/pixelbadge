@@ -35,6 +35,7 @@ test("inks skip the body color", () => {
 
 test("presets are valid", () => {
   for (const p of PRESETS) expect(problems(p)).toEqual([]);
+  expect(new Set(PRESETS.map((p) => p.name)).size).toBe(PRESETS.length);
 });
 
 test("problems: too many colors, ragged rows, bad letters, too big", () => {
