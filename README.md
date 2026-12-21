@@ -18,7 +18,7 @@ three.js and manifold-3d app, with the robot kit swapped for one badge.
     chosen filaments
 *   `src/palette.ts`: filament colors, one letter each
 *   `src/sprite.ts`: badges, their validity, and run-length art for links
-*   `src/presets.ts`: 22 examples: Chrome's offline T. rex (from Chromium's
+*   `src/presets.ts`: 44 examples: Chrome's offline T. rex (from Chromium's
     BSD-licensed sprite sheet), game sprites as fan art, and originals
 *   `src/link.ts`: badges as shareable URL parameters
 *   `src/threemf.ts`: the 3MF download
